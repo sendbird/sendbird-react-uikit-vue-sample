@@ -1,14 +1,9 @@
 <script>
 import {applyPureReactInVue} from 'veaury';
-import {ref} from 'vue';
+import {reactive, ref} from 'vue';
 
 import ChatReactComponent from '../react_app/Chat.jsx';
 
-const config = {
-  APP_ID: "2D7B4CDB-932F-4082-9B09-A1153792DC8D",
-  USER_ID: "Bob_1",
-  NICKNAME: "Bob"
-}
 export default {
   components: {
     Chat: applyPureReactInVue(ChatReactComponent)
@@ -16,8 +11,30 @@ export default {
   setup() {
     const userRef = ref(null);
     const messageCountRef = ref(null);
+    // The access token stays only in memory. Don't save it in code, files, URLs, or browser storage.
+    const form = reactive({ userId: '', accessToken: '', nickname: '' });
+    const loginUser = ref(null);
+    const loginError = ref('');
     return {
-      config:config,
+      form,
+      loginUser,
+      loginError,
+      login: () => {
+        const userId = form.userId.trim();
+        const accessToken = form.accessToken.trim();
+        if (!userId || !accessToken) {
+          loginError.value = 'Enter a user ID and an access token.';
+          return;
+        }
+        loginError.value = '';
+        loginUser.value = { userId, accessToken, nickname: form.nickname.trim() };
+        form.accessToken = '';
+      },
+      // Returns to the form when UIKit can't connect, for example because the access token is wrong.
+      onLoginFailed: (error) => {
+        loginError.value = error?.message || 'Failed to log in.';
+        loginUser.value = null;
+      },
       setSbUserInfo: (user)=>{
         userRef.value = user; 
       },
@@ -44,11 +61,36 @@ export default {
   </header>
 
   <main>
-      <Chat :config="config" :setSbUserInfo="setSbUserInfo" :setUnreadMessageCount="setUnreadMessageCount"/>
+      <Chat v-if="loginUser" :user="loginUser" :onLoginFailed="onLoginFailed" :setSbUserInfo="setSbUserInfo" :setUnreadMessageCount="setUnreadMessageCount"/>
+      <form v-else class="login-form" @submit.prevent="login">
+        <label>User ID <input v-model="form.userId" autocomplete="off" required /></label>
+        <label>Access token <input v-model="form.accessToken" type="password" autocomplete="off" required /></label>
+        <label>Nickname (optional) <input v-model="form.nickname" autocomplete="off" /></label>
+        <button type="submit">Log in</button>
+        <p v-if="loginError" class="login-error" role="alert">{{loginError}}</p>
+      </form>
   </main>
 </template>
 
 <style scoped>
+.login-form{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  width:280px;
+  margin:80px auto;
+}
+.login-form label{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.login-form input{
+  padding:8px;
+}
+.login-error{
+  color:#c0392b;
+}
 .nickname{
   display:inline;
   font-size:17px;
